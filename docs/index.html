@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="估算 Apex 英雄普通箱能开出多少制造金属，对比活动全收集的金币与补款，推算传家宝保底进度。玩家自制，在浏览器内计算。">
+  <meta name="theme-color" content="#0f1115">
+  <title>ApexLootLab · 开箱金属、活动预算与传家宝保底计算器</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><polygon points='16,2 30,29 21,24 16,13 10,25 2,29' fill='%23e03a3c'/></svg>">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./hb-adapter.js" defer></script>
+  <script src="./engine.js" defer></script>
+  <script src="./threshold.js" defer></script>
+  <script src="./topup.js" defer></script>
+  <script src="./heirloom.js" defer></script>
+  <script src="./events.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand-row">
+      <a class="brand" href="#calc" id="brand-link">
+        <i class="brand-mark" aria-hidden="true"></i>
+        <span class="brand-name">ApexLootLab</span><span id="calc-mini"><span id="mini-count"></span><span class="mini-unit"> · </span><span id="mini-median"></span><span class="mini-unit"> 金属 ↑</span></span>
+      </a>
+      <div class="topbar-actions">
+        <button type="button" class="quick-btn share-btn" id="share-report" aria-label="预览战报" title="预览战报" aria-haspopup="dialog" aria-controls="report-dialog">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+            <rect x="4" y="3" width="16" height="18" rx="2"/>
+            <path d="M8 8h8M8 12h8M8 16h5"/>
+          </svg>
+          <span>战报</span>
+        </button>
+      </div>
+    </div>
+    <nav class="nav-tabs" role="tablist" aria-label="核心功能切换">
+      <button class="nav-btn" role="tab" id="tab-calc" aria-controls="panel-calc" data-tab="calc" aria-selected="true">开箱算金属</button>
+      <button class="nav-btn" role="tab" id="tab-events" aria-controls="panel-events" data-tab="events" aria-selected="false">活动算金币</button>
+      <button class="nav-btn" role="tab" id="tab-heirloom" aria-controls="panel-heirloom" data-tab="heirloom" aria-selected="false">传家宝保底</button>
+    </nav>
+  </header>
+
+  <p id="settings-status" role="status" hidden>正在读取本地设置…</p>
+  <main id="app-content">
+    <!-- Tab 1: 开箱算金属 -->
+    <section id="panel-calc" role="tabpanel" aria-labelledby="tab-calc">
+      <div class="workspace">
+        <div class="panel panel-input" id="calc-input" tabindex="-1">
+          <div class="panel-heading">
+            <h2 class="panel-title">普通箱设置</h2>
+            <button type="button" class="jump-link mobile-jump" data-jump="calc-forecast">看结果 ↑</button>
+          </div>
+
+          <div class="field slide-field" id="packs-field">
+            <div class="field-head">
+              <label for="packs">箱数</label>
+              <div class="inline-input">
+                <input id="packs" type="number" min="1" max="500" value="100" inputmode="numeric" aria-describedby="packs-error">
+                <span class="unit-label">箱</span>
+              </div>
+            </div>
+            <input id="packs-slider" type="range" min="1" max="500" value="100" aria-label="开箱数量">
+            <div class="quick-row pack-presets">
+              <button type="button" class="quick-btn" data-packs="20">20</button>
+              <button type="button" class="quick-btn" data-packs="50">50</button>
+              <button type="button" class="quick-btn active" data-packs="100">100</button>
+              <button type="button" class="quick-btn" data-packs="120">120</button>
+              <button type="button" class="quick-btn" data-packs="200">200</button>
+              <button type="button" class="quick-btn" data-packs="500">500</button>
+            </div>
+            <p id="packs-error" class="ev-note" role="alert"></p>
+          </div>
+
+          <div class="field">
+            <label class="ev-control pool-choice"><span>奖池</span>
+              <select id="pool-mode">
+                <option value="estimate">不确定，按收藏率粗估</option>
+                <option value="inventory">按各品质还缺几件算</option>
+                <option value="none">四种品质都还能出新物品</option>
+                <option value="blue">只有蓝色收齐</option>
+                <option value="whiteBlue">白色、蓝色收齐</option>
+                <option value="throughEpic">白、蓝、紫已收齐</option>
+                <option value="full">四种品质全部收齐</option>
+              </select>
+            </label>
+            <div id="inventory-controls" class="inventory-controls" hidden>
+              <p class="ev-note">只填普通箱还能开出的新外观件数。已收齐填 0，留空按这批开不完计算。</p>
+              <div class="grid-2">
+                <label class="ev-control"><i class="dot w"></i>白色<span class="wide-label">还缺（件）</span><input aria-label="白色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="0" id="stock-white" placeholder="开不完"></label>
+                <label class="ev-control"><i class="dot b"></i>蓝色<span class="wide-label">还缺（件）</span><input aria-label="蓝色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="1" id="stock-blue" placeholder="开不完"></label>
+                <label class="ev-control"><i class="dot p"></i>紫色<span class="wide-label">还缺（件）</span><input aria-label="紫色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="2" id="stock-purple" placeholder="开不完"></label>
+                <label class="ev-control"><i class="dot g"></i>金色<span class="wide-label">还缺（件）</span><input aria-label="金色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="3" id="stock-gold" placeholder="开不完"></label>
+              </div>
+              <p class="ev-note" id="inventory-error" role="alert"></p>
+              <button type="button" class="inline-jump" data-reset-stock>清空件数</button>
+            </div>
+            <label class="ev-control" id="legendary-left-field" hidden>普通箱还可开出的金色外观（件）
+              <input type="number" inputmode="numeric" id="legendary-left" min="0" max="1000000" step="1" placeholder="选填，留空按本批开不完计算" aria-describedby="pool-hint">
+            </label>
+            <p id="pool-hint" class="rate-hint"></p>
+          </div>
+          <div class="field slide-field" id="rate-field">
+            <div class="field-head">
+              <label for="rate-slider"><span class="wide-label">心愿单</span>收藏率</label>
+              <span class="val-pill accent" id="rate-display">50%</span>
+            </div>
+            <input id="rate-slider" type="range" min="0" max="100" value="50" aria-label="大概收集率">
+            <div class="quick-row rate-presets">
+              <button type="button" class="quick-btn" data-rate="15">15%</button>
+              <button type="button" class="quick-btn" data-rate="50">50%</button>
+              <button type="button" class="quick-btn" data-rate="75">75%</button>
+              <button type="button" class="quick-btn" data-rate="90">90%</button>
+              <button type="button" class="quick-btn" data-rate="100">100%</button>
+            </div>
+            <p class="rate-hint" id="rate-hint"></p>
+          </div>
+
+          <details id="drop-settings">
+            <summary>按近期掉落调整 <span id="drop-count" class="cyan">选填</span></summary>
+            <p class="ev-note">回想最近的普通箱，同颜色的奖励里有多少是金属？没印象就留在「按收藏率」。</p>
+            <div class="grid-2 drop-grid">
+              <label class="ev-control">白色<select data-drop="common" id="drop-white"></select></label>
+              <label class="ev-control">蓝色<select data-drop="rare" id="drop-blue"></select></label>
+              <label class="ev-control">紫色<select data-drop="epic" id="drop-purple"></select></label>
+              <label class="ev-control">金色<select data-drop="legendary" id="drop-gold"></select></label>
+            </div>
+            <p class="ev-note">紫色和金色掉落少，只见过一两次时建议保留默认值。<button type="button" class="inline-jump" data-reset-drops>恢复按收藏率</button></p>
+          </details>
+        </div>
+
+        <div class="panel panel-result">
+          <div id="calc-forecast" tabindex="-1">
+            <div class="result-hero" aria-live="polite">
+              <div class="forecast-primary">
+                <h1 class="big-label"><span id="result-packs">100</span> 箱金属预估 <span class="stat-tag">中位数</span></h1>
+                <div class="big-num"><span id="res-mid">2,060</span></div>
+                <p class="forecast-range">常见范围 <span>80%</span> <strong id="res-range">1,520 – 2,900</strong></p>
+              </div>
+            </div>
+
+            <div class="forecast-foot">
+              <button type="button" class="btn-link" id="add-metals" aria-controls="metal-total" aria-expanded="false" hidden>加上已有金属</button>
+              <button type="button" class="jump-link" data-jump="pack-guide" aria-label="开箱看运气，查看掉落差异说明">开箱看运气 ↓</button>
+            </div>
+            <output id="metal-total" for="ev-metals packs" hidden>
+              <span>已有 <span id="metal-owned"></span></span>
+              <strong>预计合计 <span id="metal-sum"></span> 金属</strong>
+            </output>
+          </div>
+          <div class="forecast-extra">
+            <details id="forecast-details">
+              <summary>均值与预测区间</summary>
+              <p class="ev-note" id="forecast-basis"></p>
+              <div class="sub-stats">
+                <div class="sub-stat">
+                  <span>平均总量</span>
+                  <strong id="res-mean">2,150</strong>
+                </div>
+                <div class="sub-stat">
+                  <span>平均每箱</span>
+                  <strong id="res-per-pack">21.5 金属</strong>
+                </div>
+                <div class="sub-stat">
+                  <span>常见范围（中间 80%）</span>
+                  <strong id="res-common-range"></strong>
+                </div>
+                <div class="sub-stat">
+                  <span>较宽范围（中间 95%）</span>
+                  <strong id="res-wide-range">1,310 – 3,425</strong>
+                </div>
+              </div>
+            </details>
+            <section class="stock-outcome" id="stock-outcome" hidden>
+              <div class="block-head">
+                <h3>这批能收齐吗？</h3>
+                <span id="stock-new"></span>
+              </div>
+              <table class="stock-results">
+                <thead><tr><th scope="col">品质</th><th scope="col">平均新外观</th><th scope="col">收齐概率</th><th scope="col">转化金属</th></tr></thead>
+                <tbody id="stock-rows"></tbody>
+              </table>
+              <p class="ev-note" id="stock-explain"></p>
+            </section>
+            <details id="stock-guide">
+              <summary>收齐进度怎样影响平均金属？</summary>
+              <p class="ev-note" id="opportunity-note"></p>
+              <div class="stage-means" id="stage-means"></div>
+              <p class="ev-note">蓝色外观的种类通常比白色少，开箱机会又多，往往更早收齐。紫色和金色出现得少，通常需要更多箱。上表假设其余品质这批开不完。</p>
+              <p class="ev-note" id="completion-note"></p>
+            </details>
+
+            <div class="result-charts">
+              <div class="block">
+                <div class="block-head">
+                  <h3>平均金属来源</h3>
+                  <span id="comp-summary"></span>
+                </div>
+                <div class="stack-bar">
+                  <div class="seg-w" id="bar-w"></div>
+                  <div class="seg-b" id="bar-b"></div>
+                  <div class="seg-p" id="bar-p"></div>
+                  <div class="seg-g" id="bar-g"></div>
+                </div>
+                <div class="tier-list">
+                  <div class="tier-item quality-w"><span class="t-name"><i class="dot w"></i>白 (15)</span><strong id="c-w">0</strong></div>
+                  <div class="tier-item quality-b"><span class="t-name"><i class="dot b"></i>蓝 (30)</span><strong id="c-b">0</strong></div>
+                  <div class="tier-item quality-p"><span class="t-name"><i class="dot p"></i>紫 (200)</span><strong id="c-p">0</strong></div>
+                  <div class="tier-item quality-g"><span class="t-name"><i class="dot g"></i>金 (600)</span><strong id="c-g">0</strong></div>
+                </div>
+              </div>
+
+              <div class="block">
+                <div class="block-head">
+                  <h3>哪些结果更常见？</h3>
+                  <span id="hist-tip">轻点或拖动查看概率</span>
+                </div>
+                <div id="hist-bars" class="bars" role="slider" tabindex="0" aria-label="各金属区间的概率" aria-valuemin="1" aria-valuemax="20" aria-valuenow="1"></div>
+                <div id="hist-ticks" class="ticks" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <span class="note-line">已计入 30 箱出金保底 · <button type="button" class="inline-jump" id="calc-go-heirloom">查看传家宝进度</button></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <details class="pack-guide" id="pack-guide" open>
+        <summary id="guide-title">同开 100 箱，金属为什么有多有少？</summary>
+        <dl class="guide-topics">
+          <div>
+            <dt>金属有两种来源</dt>
+            <dd>按 EA 公布的规则，普通箱通常有 1 个保证位和 2 个标准位。保证位至少出蓝色，两个标准位<strong>各有 25% 概率直接给金属</strong>。这个概率按格算。某种品质能出的外观收齐后，再抽到这个品质也会给同色金属。</dd>
+          </div>
+          <div>
+            <dt>收藏率一样，缺的外观可能不同</dt>
+            <dd>心愿单收藏率看不出每种品质还差几件。比如你还差 1 件蓝色外观，朋友已经集齐。碰到蓝色保证位，你会拿到最后一件，朋友会拿到 30 金属。下次再出蓝色，你也能拿到金属。</dd>
+            <dd class="guide-example">
+              <span id="guide-example"></span>
+              <div class="guide-pair">
+                <div>蓝装这批开不完<strong id="guide-none"></strong></div>
+                <div>蓝装开箱前已齐<strong id="guide-blue"></strong></div>
+              </div>
+            </dd>
+          </div>
+          <div>
+            <dt>同一个人开两批，也要看运气</dt>
+            <dd>白、蓝、紫、金每格分别给 15、30、200、600 金属。<strong>一格金色金属抵得上 20 格蓝色金属。</strong>30 箱保底会出金色物品，可能是外观，不能保证拿到 600 金属。</dd>
+            <dd id="guide-range"></dd>
+          </div>
+          <div>
+            <dt>怎么选自己的奖池状态？</dt>
+            <dd>只看<strong>未升级的普通箱</strong>。单个蓝色金属可能来自标准位。若一箱没有紫色或金色，蓝色又全是金属，按模型推算，蓝色保证位也转成了金属。再观察几箱，看还有没有新蓝装。</dd>
+            <dd>只统计普通箱能开出的外观，收齐填 0。拿不准时再用心愿单收藏率粗估。</dd>
+          </div>
+        </dl>
+        <details id="model-details">
+          <summary>预测怎么算？区间怎么看？</summary>
+          <p class="ev-note" id="forecast-method"></p>
+          <p class="ev-note">EA 公布的是整箱至少出现一件史诗或以上物品的概率 24.8% 和至少一件传说物品的概率 7.4%。这两个数字包含外观，不能当作紫色或金色金属的掉率。</p>
+          <p class="ev-note">模型假设未收齐时保证位给外观，标准位直接给金属的 25% 概率对各品质相同。每格的品质分布和收藏率换算由本工具估算。只有拿到新外观才扣减该品质的缺件数。</p>
+          <p class="ev-note">选择近期掉落会覆盖对应品质的收藏率估算。「仍出新外观」按尚未收齐计算，「约一半金属」按同色奖励的一半计算，「全是金属」按收齐计算。已指定奖池状态时，忽略这些粗估选项。</p>
+          <p class="ev-note">将同条件下的金属总量从少到多排列，中间的数是中位数。常见范围取第 10 到第 90 百分位，较宽范围取第 2.5 到第 97.5 百分位。预测区间只反映开箱本身的随机波动，未计入掉落概率估计和账号库存假设的不确定性。</p>
+        </details>
+        <div class="source-row">
+          <div>
+            <a id="ea-pack-link">EA 官网 · 《Apex 英雄》常见问题</a>
+            <p>查看「Apex 組合包」中的掉落率、重复保护与保底规则。</p>
+            <span id="ea-pack-url" dir="ltr"></span>
+          </div>
+          <button type="button" class="quick-btn" id="copy-ea-url">复制网址</button>
+        </div>
+        <p class="disclaimer"><strong>免责声明</strong>　玩家自制的非官方工具。本项目未经 EA、Respawn 或其授权方背书，亦与其无隶属关系。估算仅供参考，不保证金属数量、回本或省钱，也不构成购买建议。奖池和规则以游戏内当期公示为准，价格以结算页为准。请量力消费。</p>
+        <button type="button" class="jump-link" data-jump="calc-input">返回调整箱数和奖池 ↑</button>
+      </details>
+    </section>
+
+    <!-- Tab 2: 活动算金币 -->
+    <section id="panel-events" role="tabpanel" aria-labelledby="tab-events" hidden>
+      <div class="event-grid">
+        <div id="ev-input">
+          <div class="panel panel-input" id="ev-basics" tabindex="-1">
+            <div class="panel-heading ev-mode-heading">
+              <h2 class="panel-title"><label for="ev-mode">收集活动</label></h2>
+            </div>
+            <div class="ev-control ev-mode-control">
+              <select id="ev-mode">
+                <option value="cipher">破译天机 · 全收集 53 件</option>
+                <option value="godzilla">哥斯拉 · 全收集 35 件</option>
+                <option value="marked">Marked · 全收集 29 件</option>
+                <option value="anniversary">周年庆 · 全收集 36 件</option>
+                <option value="classic">传统收集 · 24 件直接制作</option>
+                <option value="custom">自定义活动箱阶梯</option>
+              </select>
+            </div>
+            <p class="ev-note" id="ev-preset-note"></p>
+
+            <div id="ev-budget-inputs">
+              <div id="ev-classic-box" hidden>
+                <div class="ev-craft-mode" id="ev-craft-mode">
+                  <span class="ev-mini-label">制作单价（紫装 / 金装）</span>
+                  <div class="quick-row">
+                    <button type="button" class="quick-btn" data-craft-mode="normal" aria-pressed="true">常规 <span>紫 800 / 金 2,400</span></button>
+                    <button type="button" class="quick-btn" data-craft-mode="half" aria-pressed="false">半价 <span>紫 400 / 金 1,200</span></button>
+                  </div>
+                </div>
+                <div class="grid-2">
+                  <label class="ev-control">缺紫装<input id="ev-epic" type="number" inputmode="numeric" min="0" max="1000" value="12"></label>
+                  <label class="ev-control">缺金装<input id="ev-legendary" type="number" inputmode="numeric" min="0" max="1000" value="12"></label>
+                </div>
+                <details>
+                  <summary id="ev-craft-summary">修改制作价、包价和商城礼包</summary>
+                  <div class="grid-2">
+                    <label class="ev-control">紫装金属价<input id="ev-epic-cost" type="number" inputmode="numeric" min="1" value="800"></label>
+                    <label class="ev-control">金装金属价<input id="ev-leg-cost" type="number" inputmode="numeric" min="1" value="2400"></label>
+                  </div>
+                  <label class="ev-control">单包金币价<input id="ev-pack-coins" type="number" inputmode="numeric" min="1" value="700"></label>
+                  <label class="ev-check"><input id="ev-large" type="checkbox" checked>5,000 金币礼包 · 含 1 件指定金装 + 7 活动包</label>
+                  <label class="ev-check"><input id="ev-small" type="checkbox" checked>2,500 金币礼包 · 含 1 件指定金装 + 3 活动包</label>
+                  <p class="ev-note">仅勾选仍可购买且所含指定金装尚未拥有的礼包，每种限购一次。</p>
+                </details>
+              </div>
+
+              <div class="grid-2" id="ev-resources">
+                <label class="ev-control" id="ev-owned-control"><span>已收集件数</span><input id="ev-owned" type="number" inputmode="numeric" min="0" value="0" placeholder="0"></label>
+                <label class="ev-control" id="ev-free-field"><span>未开免费包</span><input id="ev-free" type="number" inputmode="numeric" min="0" step="1" value="0" placeholder="0"></label>
+                <label class="ev-control"><span class="resource-metal">已有金属</span><input id="ev-metals" type="number" inputmode="numeric" min="0" max="10000000" value="0" placeholder="0"></label>
+                <label class="ev-control"><span class="resource-coin">已有金币</span><input id="ev-coins" type="number" inputmode="numeric" min="0" value="0" placeholder="0"></label>
+              </div>
+              <label class="ev-control" id="ev-free-control" hidden>免费包顺序
+                <select id="ev-free-order"><option value="last">先买包，后用免费包</option><option value="first">先用免费包</option></select>
+              </label>
+              <div id="ev-packs-box">
+                <details id="ev-rule-details">
+                  <summary id="ev-tier-summary"><span>活动价格</span><span id="ev-tier-name"></span></summary>
+                  <p class="ev-note" id="ev-owned-note">免费包只填未开的。各活动进度独立，金属与金币余额共用。</p>
+                  <label class="ev-control">每包需要的金属<input id="ev-metal-price" type="number" inputmode="numeric" min="1" max="100000" value="1650"></label>
+                  <div class="tier-row ev-note"><span>已拥有</span><span>本档包数</span><span>每包金币</span><span></span></div>
+                  <div id="ev-tiers"></div>
+                  <div class="quick-row">
+                    <button type="button" class="quick-btn" id="add-tier">+ 添加价阶</button>
+                    <button type="button" class="quick-btn" id="ev-reset-tiers" hidden>恢复本活动原价</button>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </div>
+          <div class="panel panel-input" id="ev-settings">
+            <div class="panel-heading">
+              <h2 class="panel-title">普通箱与充值</h2>
+              <button type="button" class="jump-link mobile-jump" data-jump="ev-hero">看预算 ↑</button>
+            </div>
+            <details id="ev-promo-settings">
+              <summary id="ev-promo-summary">普通箱数量与价格</summary>
+              <div id="ev-link-home" class="inline-action" hidden>
+                <span id="ev-own-plan"></span>
+                <button type="button" class="quick-btn" id="ev-use-home">带入首页箱数</button>
+              </div>
+              <div class="grid-2">
+                <label class="ev-control">普通箱数量<input type="number" inputmode="numeric" min="1" max="500" id="ev-pack-count" value="100"></label>
+                <label class="ev-control">礼包总价（金币）<input type="number" inputmode="numeric" min="0" max="100000" id="ev-price" value="6700"></label>
+              </div>
+              <div class="quick-row ev-sub-quick">
+                <button type="button" class="quick-btn" data-promo-packs="20" data-promo-price="1000">20 箱 · 1,000</button>
+                <button type="button" class="quick-btn" data-promo-packs="50" data-promo-price="3500">50 箱 · 3,500</button>
+                <button type="button" class="quick-btn" data-promo-packs="100" data-promo-price="6700">100 箱 · 6,700</button>
+                <button type="button" class="quick-btn" data-promo-packs="100" data-promo-price="10000">100 箱 · 10,000</button>
+                <button type="button" class="quick-btn" id="ev-already-owned">已有普通箱 · 0 金币</button>
+                <button type="button" class="quick-btn" id="ev-reset-promos" hidden>恢复各档特惠价</button>
+              </div>
+              <p class="ev-note" id="ev-promo-note"></p>
+              <label class="ev-control">普通箱新增金属
+                <select id="ev-source">
+                  <option value="model">按普通箱奖池估算</option>
+                  <option value="manual">手动输入新增金属</option>
+                </select>
+              </label>
+              <label class="ev-control" id="ev-manual-control" hidden>预计开出的制造金属<input id="ev-manual" type="number" inputmode="numeric" min="0" max="900000" placeholder="只填这批新增的金属" aria-describedby="ev-gain-note"></label>
+              <div id="ev-profile">
+                <label class="ev-control">普通箱奖池状态
+                  <select id="ev-pool-mode">
+                    <option value="estimate">不确定，按收藏率粗估</option>
+                    <option value="inventory">按各品质还缺几件算</option>
+                    <option value="none">四种品质都还能出新物品</option>
+                    <option value="blue">只有蓝色收齐</option>
+                    <option value="whiteBlue">白色、蓝色收齐</option>
+                    <option value="throughEpic">白、蓝、紫已收齐</option>
+                    <option value="full">四种品质全部收齐</option>
+                  </select>
+                </label>
+                <div id="ev-inventory-controls" class="inventory-controls" hidden>
+                  <p class="ev-note">只填普通箱还能开出的新外观件数。已收齐填 0，留空按这批开不完计算。</p>
+                  <div class="grid-2">
+                    <label class="ev-control"><i class="dot w"></i>白色<span class="wide-label">还缺（件）</span><input aria-label="白色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="0" id="ev-stock-white" placeholder="开不完"></label>
+                    <label class="ev-control"><i class="dot b"></i>蓝色<span class="wide-label">还缺（件）</span><input aria-label="蓝色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="1" id="ev-stock-blue" placeholder="开不完"></label>
+                    <label class="ev-control"><i class="dot p"></i>紫色<span class="wide-label">还缺（件）</span><input aria-label="紫色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="2" id="ev-stock-purple" placeholder="开不完"></label>
+                    <label class="ev-control"><i class="dot g"></i>金色<span class="wide-label">还缺（件）</span><input aria-label="金色还缺几件" type="number" inputmode="numeric" min="0" max="1000000" step="1" data-stock="3" id="ev-stock-gold" placeholder="开不完"></label>
+                  </div>
+                  <p class="ev-note" id="ev-inventory-error" role="alert"></p>
+                  <button type="button" class="inline-jump" data-reset-stock>清空件数</button>
+                </div>
+                <label class="ev-control" id="ev-legendary-left-field" hidden>普通箱还可开出的金色外观（件）
+                  <input type="number" inputmode="numeric" id="ev-legendary-left" min="0" max="1000000" step="1" placeholder="选填，留空按本批开不完计算">
+                </label>
+                <details id="ev-estimate-controls">
+                  <summary>心愿单收藏率 <strong class="cyan" id="ev-rate-value"></strong> · <span id="ev-drop-count">调整近期掉落</span></summary>
+                  <input type="range" min="0" max="100" value="50" id="ev-rate" aria-label="心愿单收藏率">
+                  <p class="ev-note">近期普通箱里，同颜色的奖励有多少是金属？不确定时按收藏率粗估。</p>
+                  <div class="grid-2 drop-grid">
+                    <label class="ev-control">白色<select data-drop="common" id="ev-white"></select></label>
+                    <label class="ev-control">蓝色<select data-drop="rare" id="ev-blue"></select></label>
+                    <label class="ev-control">紫色<select data-drop="epic" id="ev-purple"></select></label>
+                    <label class="ev-control">金色<select data-drop="legendary" id="ev-gold"></select></label>
+                  </div>
+                  <p class="ev-note">与首页同步。<button type="button" class="inline-jump" data-reset-drops>恢复按收藏率</button></p>
+                </details>
+              </div>
+              <p class="ev-note" id="ev-gain-note" aria-live="polite"></p>
+              <section id="metal-goals" aria-labelledby="goal-title" hidden>
+                <h3 id="goal-title">开箱后金属达标概率</h3>
+                <div class="goal-grid" aria-live="polite">
+                  <div><span id="goal-a-label"></span><strong id="goal-a-odds"></strong><small id="goal-a-gap"></small></div>
+                  <div><span id="goal-b-label"></span><strong id="goal-b-odds"></strong><small id="goal-b-gap"></small></div>
+                </div>
+                <p class="ev-note" id="goal-method"></p>
+                <label class="ev-control">目标总金属<input id="goal-amount" type="number" inputmode="numeric" min="1" max="10000000" placeholder="选填"></label>
+                <p class="ev-note input-warning" id="goal-error" role="alert" hidden>目标请填 1～10,000,000 的整数，或留空。</p>
+                <p class="goal-custom" id="goal-custom" aria-live="polite" hidden></p>
+              </section>
+            </details>
+
+            <details id="ev-pay-settings">
+              <summary id="ev-pay-summary">充值渠道与会员</summary>
+              <label class="ev-control">首选充值渠道
+                <select id="ev-channel"><option value="game">国区游戏内直充</option><option value="web">EA 官网商店（含网页赠币）</option></select>
+              </label>
+              <label class="ev-control" id="ev-member-control">EA Play 会员
+                <select id="ev-member">
+                  <option value="auto">未开通 · 自动比较开卡费用</option>
+                  <option value="regular">未开通 · 仅按原价算</option>
+                  <option value="existing">已有会员 · 享 9 折</option>
+                  <option value="new">新开一个月 · +¥38 享 9 折</option>
+                </select>
+              </label>
+              <details id="ev-price-details">
+                <summary>修改充值档位价格与会员费</summary>
+                <p class="ev-note" id="ev-quick-price-label">第 4 档快捷价，游戏内和官网同步调整。</p>
+                <div class="quick-row ev-sub-quick" role="group" aria-labelledby="ev-quick-price-label">
+                  <button type="button" class="quick-btn" data-tier4="248" aria-pressed="true">¥248</button>
+                  <button type="button" class="quick-btn" data-tier4="238" aria-pressed="false">¥238</button>
+                  <button type="button" class="quick-btn" id="ev-reset-prices" aria-label="恢复默认充值价格和会员设置">恢复默认</button>
+                </div>
+                <div class="ev-prices ev-note"><span>游戏内</span><span>价格/元</span><span>官网含赠</span><span>价格/元</span></div>
+                <div id="ev-pay-table"></div>
+                <div class="grid-2">
+                  <label class="ev-control">会员月费（元）<input type="number" inputmode="decimal" id="ev-fee" value="38" step="0.01" min="0"></label>
+                  <label class="ev-control">会员减免比例（%）<input type="number" inputmode="numeric" id="ev-discount" min="0" max="99" value="10"></label>
+                </div>
+                <p class="ev-note">两列可分别改价，留空即可排除该档。官网到账数已含赠币，不叠加会员折扣。</p>
+              </details>
+              <p class="ev-note" id="ev-price-note"></p>
+            </details>
+            <button type="button" class="jump-link mobile-jump" id="ev-settings-return" data-jump="ev-hero">返回查看预算 ↑</button>
+          </div>
+        </div>
+
+        <div class="ev-right">
+          <div class="panel ev-hero" id="ev-hero" tabindex="-1">
+            <div class="panel-heading">
+              <h2 class="panel-title" id="ev-budget-title">全收集预算</h2>
+              <button type="button" class="jump-link mobile-jump" data-jump="ev-pay-settings">充值设置</button>
+            </div>
+            <div id="ev-headline">
+              <div id="ev-direct">
+                <div class="ev-budget" aria-live="polite" aria-atomic="true">
+                  <div><span>还需金币</span><strong id="ev-direct-gap"></strong></div>
+                  <div><span id="ev-direct-pay-label">预计补款</span><strong id="ev-direct-pay"></strong></div>
+                </div>
+                <p class="ev-note" id="ev-direct-cost"></p>
+                <div id="ev-allocation" class="ev-allocation" aria-hidden="true"></div>
+                <div id="ev-allocation-labels" class="ev-allocation-labels"></div>
+                <div class="ev-callout" id="ev-order-warn" hidden>
+                  <p id="ev-metal-tip" hidden></p>
+                  <details id="ev-order-compare" hidden>
+                    <summary id="ev-order-tip"></summary>
+                    <div class="order-gaps">
+                      <span>先开免费包<strong id="ev-first-gap"></strong></span>
+                      <span>先买低价包<strong id="ev-last-gap"></strong></span>
+                    </div>
+                  </details>
+                  <button type="button" id="ev-use-last" class="quick-btn" hidden>改为先买低价包</button>
+                </div>
+              </div>
+              <div class="inline-action" id="ev-compare-head">
+                <p id="ev-comparison-label" class="ev-kicker"></p>
+                <button type="button" class="jump-link mobile-jump" data-jump="ev-promo-settings" id="ev-pack-edit">开箱设置</button>
+              </div>
+              <p id="ev-recommendation" aria-live="polite"></p>
+              <div id="ev-plan">
+                <details id="ev-comparison-details">
+                  <summary id="ev-comparison-summary">
+                    <span id="ev-comparison-title">对比各档花费</span>
+                    <span id="ev-comparison-hint"></span>
+                  </summary>
+                  <div class="ev-budget" id="ev-best" hidden>
+                    <div><span id="ev-best-coin-label"></span><strong id="ev-best-coins"></strong><small id="ev-save-coins"></small></div>
+                    <div><span id="ev-best-cash-label"></span><strong id="ev-best-cash"></strong><small id="ev-save-cash"></small></div>
+                  </div>
+                  <section class="ev-options" id="ev-options" tabindex="-1" aria-labelledby="ev-options-title">
+                    <h2 id="ev-options-title" class="visually-hidden">全收集方案对比</h2>
+                    <table class="ev-table ev-offers">
+                      <thead><tr>
+                        <th scope="col">方案</th><th scope="col">总金币</th><th scope="col">省币概率</th>
+                        <th scope="col">需补款</th><th scope="col">每箱净成本</th><th scope="col">余下金属</th>
+                      </tr></thead>
+                      <tbody id="ev-offer-rows"></tbody>
+                    </table>
+                    <div class="inline-action">
+                      <span>点箱数看明细和省币门槛</span>
+                      <button type="button" class="jump-link" id="ev-more-columns" aria-pressed="false" aria-controls="ev-offer-rows">更多数据</button>
+                    </div>
+                    <p class="ev-note" id="ev-offer-method">按平均花费比较</p>
+                    <p class="ev-note ev-unit-method">每箱净成本 =（买箱总价 − 新增金属抵扣的活动金币）÷ 箱数。</p>
+                  </section>
+                  <div id="ev-results" hidden>
+                    <section class="ev-selected" id="ev-selected" tabindex="-1" aria-labelledby="ev-verdict">
+                      <div class="inline-action" id="ev-inspect-actions">
+                        <button type="button" class="jump-link" id="ev-back-options" data-jump="ev-options">↑ 返回方案表</button>
+                        <button type="button" class="btn-link" id="ev-use-offer" hidden>选用这档</button>
+                      </div>
+                      <p class="ev-kicker" id="ev-selected-title"></p>
+                      <h2 id="ev-verdict"></h2>
+                      <div class="ev-deltas"><strong id="ev-coin-delta"></strong><strong id="ev-cash-delta"></strong></div>
+                      <div id="ev-risk">
+                        <div class="ev-prob-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+                        <div id="ev-probs"></div>
+                      </div>
+                      <details id="ev-selected-details">
+                        <summary>总花费与剩余金属</summary>
+                        <p id="ev-explain"></p>
+                        <p id="ev-cash-explain" class="ev-note"></p>
+                        <p class="ev-note" id="ev-balance"></p>
+                      </details>
+                      <details id="ev-value">
+                        <summary id="ev-value-title">每箱净成本、外观与保底进度</summary>
+                        <div class="ev-value-grid">
+                          <div><span id="ev-net-label">额外花费</span><strong id="ev-net-total"></strong></div>
+                          <div><span id="ev-unit-label">折合每箱</span><strong id="ev-net-unit"></strong></div>
+                          <div><span>活动后剩余金属</span><strong id="ev-metal-left"></strong></div>
+                        </div>
+                        <p class="ev-note" id="ev-value-detail"></p>
+                        <p class="ev-note" id="ev-carry-value" hidden></p>
+                        <p class="ev-note" id="ev-extras"></p>
+                        <p class="ev-note ev-pity-link"><span id="ev-pity-preview"></span> <button type="button" class="inline-jump" id="ev-go-heirloom">调整保底进度 →</button></p>
+                      </details>
+                    </section>
+
+                    <details id="ev-reason-details">
+                      <summary>对比依据与计算过程</summary>
+                      <p id="ev-reason"></p>
+                      <p class="ev-kicker" id="ev-context"></p>
+                      <p id="ev-other-packs" class="ev-note"></p>
+                      <p id="ev-plan-calc" class="ev-note"></p>
+                      <p id="ev-plan-note" class="ev-note"></p>
+                      <p id="ev-precision" class="ev-note"></p>
+                      <p id="ev-plan-cash-note" class="ev-note"></p>
+                      <p id="ev-plan-method" class="ev-note"></p>
+                    </details>
+                    <details id="ev-hundred">
+                      <summary>百箱什么时候更省？<span id="ev-hundred-price"></span></summary>
+                      <p id="ev-hundred-limit"></p>
+                      <p class="ev-note" id="ev-hundred-gain"></p>
+                    </details>
+                    <details class="ev-analysis">
+                      <summary id="ev-threshold-title">需要新增多少金属？</summary>
+                      <p class="ev-note" id="ev-threshold-basis"></p>
+                      <div id="ev-threshold">
+                        <div class="ev-goal">
+                          <h3 id="ev-whole-title">金属抵扣付费包</h3>
+                          <strong id="ev-whole"></strong>
+                          <p id="ev-whole-note"></p>
+                        </div>
+                        <div class="ev-goal">
+                          <h3>长期金属等价参考</h3>
+                          <strong id="ev-equivalent"></strong>
+                          <p id="ev-equivalent-note"></p>
+                        </div>
+                        <div class="ev-goal ev-goal-saving">
+                          <h3>实际省金币</h3>
+                          <strong id="ev-minimum"></strong>
+                          <p id="ev-saving-note"></p>
+                        </div>
+                      </div>
+                      <p class="ev-note" id="ev-short"></p>
+                      <p class="ev-note" id="ev-fair"></p>
+                      <div id="ev-risk-details">
+                        <div class="block-head"><h3 id="ev-risk-title">先开普通箱能省金币吗？</h3><span id="ev-rounds"></span></div>
+                        <p class="ev-note" id="ev-range"></p>
+                        <p class="ev-note" id="ev-extra"></p>
+                        <p class="ev-note" id="ev-cash-risk"></p>
+                      </div>
+                    </details>
+
+                    <details class="ev-compare">
+                      <summary id="ev-compare-title">金币支出明细</summary>
+                      <p class="ev-note" id="ev-basis"></p>
+                      <table class="ev-table" id="ev-comparison">
+                        <thead><tr><th scope="col">费用明细</th><th scope="col">直接冲活动</th><th scope="col" id="ev-col-opened">先开 100 箱</th></tr></thead>
+                        <tbody id="ev-breakdown"></tbody>
+                      </table>
+                      <p class="ev-note" id="ev-redemption"></p>
+                    </details>
+
+                    <details class="ev-steps">
+                      <summary id="ev-order-title">直冲与先开箱的购买步骤</summary>
+                      <p class="ev-note" id="ev-order-basis"></p>
+                      <div class="ev-routes">
+                        <div><h3>直接冲活动</h3><ol id="ev-direct-steps"></ol></div>
+                        <div><h3 id="ev-route-opened-title">先开 100 箱</h3><ol id="ev-opened-steps"></ol></div>
+                      </div>
+                      <p class="ev-note">活动包按每包推进一格计算，未提前计入活动包随机爆出额外金属或提前抽出终奖的小概率好运。</p>
+                    </details>
+
+                    <details class="ev-cash">
+                      <summary id="ev-cash-title">各渠道补款对比</summary>
+                      <p class="ev-note" id="ev-cash-basis"></p>
+                      <table class="ev-table">
+                        <thead><tr><th scope="col">充值方式</th><th scope="col">直接冲活动</th><th scope="col" id="ev-cash-col-opened">先开 100 箱</th></tr></thead>
+                        <tbody id="ev-quotes"></tbody>
+                      </table>
+                      <div class="ev-callout upsell" id="ev-upsell-box" hidden></div>
+                      <p class="ev-note" id="ev-cash-note"></p>
+                    </details>
+                  </div>
+                </details>
+                <details id="ev-plan-order">
+                  <summary id="ev-plan-title">查看购买与兑换顺序</summary>
+                  <p class="ev-note" id="ev-plan-basis"></p>
+                  <ol class="ev-checklist" id="ev-plan-steps" role="list"></ol>
+                  <p class="ev-note" id="ev-plan-done" aria-live="polite"></p>
+                </details>
+                <details id="ev-cash-order" hidden>
+                  <summary id="ev-cash-plan-title"></summary>
+                  <p class="ev-note" id="ev-cash-plan-basis"></p>
+                  <ol class="ev-checklist" id="ev-cash-plan-steps" role="list"></ol>
+                  <p class="ev-note" id="ev-cash-plan-done" aria-live="polite"></p>
+                </details>
+                <div class="inline-action">
+                  <p class="ev-note" id="ev-disclaimer">估算不保证省钱，以结算页为准。</p>
+                  <button type="button" class="jump-link mobile-jump" data-jump="ev-basics">改余额 ↑</button>
+                </div>
+              </div>
+            </div>
+            <p id="ev-error" role="alert" hidden></p>
+          </div>
+        </div>
+      </div>
+
+      <details class="panel ev-sources" id="ev-sources">
+        <summary>计算规则与说明</summary>
+        <p><strong>活动进度</strong>　每包推进一格。阶梯价随拥有数递增，能留到最后的免费包和金属包优先抵高价档。传统活动会枚举可买的礼包组合，预留指定金装，再按制作成本从低到高用金属。</p>
+        <p><strong>普通箱金属</strong>　心愿单收藏率只能粗估。按剩余件数计算时，每开出一件新外观，相应品质就少缺一件。收齐后再抽到同色会给金属。同一账号下，各档特惠方案都从相同的初始件数算起。</p>
+        <p><strong>省钱比较</strong>　两条路线从同一余额出发。每轮都先把总金属换成可制作的整件或整包，再加上普通箱总价。仅比较完成同一目标的支出，剩余金属和外观不折现。普通箱和活动包分开计数。</p>
+        <p><strong>方案推荐</strong>　分别比较平均总金币和人民币补款。省钱概率只计比直冲少花的情况，平均差额还考虑每次省下或多花的金额。购买步骤用新增金属中位数举例。</p>
+        <p><strong>接近持平</strong>　模拟均值与直冲的差额落在约 1.96 倍标准误以内时，抽样波动可能改变结论。这只衡量模拟的精度，不代表单次开箱的波动范围。</p>
+        <p><strong>百箱回本条件</strong>　假设白、蓝、紫已收齐，按品质和 30 箱保底的概率逐箱计算，找出平均省金币时最多还能缺几件金装。所选奖池符合条件时，百箱花费和补款也按这套分布计算。其余情景模拟 3,500 轮。结果取决于奖池和保底假设。</p>
+        <p><strong>开箱额外成本</strong>　普通箱总价减去新增金属实际抵掉的活动金币，再除以普通箱数，就是平均每箱额外花费。若抵扣超过买箱成本，页面显示每箱节省。模拟按每轮算完再取平均，明细另举中位数那轮。</p>
+        <p><strong>整包与省金币门槛</strong>　直接用金币买活动包，从当前进度逐档涨价。两条路线要完成同一目标时，留到最后用的金属会抵掉原本要买的高价包。抵扣额超过普通箱总价，就开始省金币。历史制作活动按可买的礼包和制作价另算。</p>
+        <p><strong>长期金属等价参考</strong>　假设剩余金属以后仍能按相同价格使用。阶梯活动按末档包价折算，传统活动分别按紫装和金装的制作价折算，每做一件按省去一个单买活动包估值。新增金属按比例计入零头。</p>
+        <p><strong>人民币补款</strong>　先确定开普通箱前的充值组合，再按每轮结果补足缺口。自动模式允许到补款时再决定是否开会员，月费至多计一次。各档折后价四舍五入到分。价格、赠币和折扣请以结算页为准。</p>
+      </details>
+    </section>
+
+    <!-- Tab 3: 传家宝 500 箱保底 & 普通箱实况模拟 -->
+    <section id="panel-heirloom" role="tabpanel" aria-labelledby="tab-heirloom" hidden>
+      <div class="event-grid">
+        <div id="hl-input">
+          <section class="panel panel-input" id="hl-basics" tabindex="-1">
+            <h2 class="panel-title">累计开了多少普通箱？</h2>
+            <div class="seg-group seg-2" role="group" aria-label="保底推算模式">
+              <button type="button" class="seg-btn" data-hl-mode="direct" aria-pressed="false">直接填已开箱数</button>
+              <button type="button" class="seg-btn" data-hl-mode="account" aria-pressed="true">按等级估算</button>
+            </div>
+            <p class="ev-note input-warning" id="hl-restore-note" role="status" hidden></p>
+            <div id="hl-account-box">
+              <label class="ev-control pool-choice"><span>等级阶段</span>
+                <select id="hl-tier">
+                  <option value="0">初始 · 1–500 级</option>
+                  <option value="1">一转 · 501–1,000 级</option>
+                  <option value="2">二转 · 1,001–1,500 级</option>
+                  <option value="3">三转 · 1,501–2,000 级</option>
+                </select>
+              </label>
+
+              <div class="field slide-field hl-level-field">
+                <div class="field-head">
+                  <label for="hl-level">徽章等级</label>
+                  <div class="inline-input">
+                    <input id="hl-level" type="number" inputmode="numeric" min="1" max="500" value="100">
+                    <span class="unit-label">级</span>
+                  </div>
+                </div>
+                <input id="hl-level-slider" type="range" min="1" max="500" value="100" aria-label="当前等级">
+                <p class="ev-note cyan" id="hl-level-note"></p>
+              </div>
+            </div>
+
+            <div id="hl-direct-box" hidden>
+              <div class="field slide-field">
+                <div class="field-head">
+                  <label for="hl-direct">上次出红后已开</label>
+                  <div class="inline-input">
+                    <input id="hl-direct" type="number" inputmode="numeric" min="0" max="100000" value="0" aria-describedby="hl-count-note">
+                    <span class="unit-label">箱</span>
+                  </div>
+                </div>
+                <input id="hl-direct-slider" type="range" min="0" max="1000" value="0" aria-label="上次出红后已开普通箱数" aria-describedby="hl-count-note">
+                <div class="quick-row">
+                  <button type="button" class="quick-btn" data-hl-direct="100">100</button>
+                  <button type="button" class="quick-btn" data-hl-direct="200">200</button>
+                  <button type="button" class="quick-btn" data-hl-direct="300">300</button>
+                  <button type="button" class="quick-btn" data-hl-direct="400">400</button>
+                  <button type="button" class="quick-btn" data-hl-direct="450">450</button>
+                </div>
+              </div>
+            </div>
+            <p class="ev-note input-warning" id="hl-primary-error" role="alert" hidden></p>
+          </section>
+
+          <section class="panel panel-input" id="hl-more" tabindex="-1">
+            <div class="panel-heading">
+              <h2 class="panel-title">补充记录与扣除</h2>
+              <button type="button" class="jump-link mobile-jump" data-jump="hl-preview">看进度 ↑</button>
+            </div>
+            <div class="grid-2 hl-deductions">
+              <label class="ev-control">未开普通箱<input id="hl-unopened" type="number" inputmode="numeric" min="0" max="100000" value="0"></label>
+              <label class="ev-control">上次出红时累计已开<input id="hl-deducted" type="number" inputmode="numeric" min="0" max="100000" value="0"></label>
+            </div>
+            <p class="ev-note">累计已开包含出红的那一箱，没出过填 0。活动专用包不计入保底。</p>
+            <p class="ev-note input-warning" id="hl-extra-error" role="alert" hidden></p>
+            <div class="grid-2 hl-earned">
+              <label class="ev-control">高级通行证（季）<input id="hl-paid-bp" type="number" inputmode="numeric" min="0" max="40" value="0"></label>
+              <label class="ev-control">仅免费线（季）<input id="hl-free-bp" type="number" inputmode="numeric" min="0" max="40" value="0"></label>
+              <label class="ev-control">买过的普通箱总数<input id="hl-bought" type="number" inputmode="numeric" min="0" max="50000" value="0"></label>
+              <label class="ev-control">活动或任务送的箱<input id="hl-extra" type="number" inputmode="numeric" min="0" max="20000" value="0"></label>
+            </div>
+            <details id="hl-pass-settings">
+              <summary>每季箱数与通行证说明</summary>
+              <div class="grid-2">
+                <label class="ev-control">高级通行证每季箱数<input id="hl-paid-per" type="number" inputmode="numeric" min="1" max="30" value="12"></label>
+                <label class="ev-control">免费线每季箱数<input id="hl-free-per" type="number" inputmode="numeric" min="1" max="20" value="5"></label>
+              </div>
+              <p class="ev-note">按打满的赛季估算。高级通行证已含免费线，同一季只填一次。每季奖励有变化，可按实际数量修改。</p>
+            </details>
+          </section>
+        </div>
+
+        <div class="ev-right">
+          <div class="panel panel-result hl-hero-panel" id="hl-preview" tabindex="-1" aria-live="polite">
+            <div class="panel-heading">
+              <h1 class="big-label" id="hl-result-title">按等级估算 · 本轮已垫箱数</h1>
+              <button type="button" class="jump-link mobile-jump" id="hl-more-jump" data-jump="hl-more">补充或扣除 ↓</button>
+            </div>
+            <div class="result-hero hl-hero">
+              <div>
+                <div class="big-num hl-big"><span id="hl-current">0</span> <small>/ 500</small></div>
+              </div>
+              <div class="sub-stats">
+                <div class="sub-stat">
+                  <span>还差</span>
+                  <strong id="hl-remain" class="heirloom-accent">500 箱</strong>
+                </div>
+                <div class="sub-stat">
+                  <span>进度</span>
+                  <strong id="hl-pct">0%</strong>
+                </div>
+                <div class="sub-stat">
+                  <span id="hl-after-label">再开后</span>
+                  <strong id="hl-after-promo" class="cyan">100 / 500</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="hl-progress-wrap" id="hl-progress">
+              <div class="hl-pity-track" role="img" aria-label="500箱保底进度条">
+                <div class="hl-bar-current" id="hl-bar-current"></div>
+                <div class="hl-bar-promo" id="hl-bar-promo"></div>
+              </div>
+              <div class="hl-legend">
+                <span><i class="dot r"></i>已垫 <b id="hl-legend-pct"></b></span>
+                <span><i class="dot b"></i><span id="hl-promo-source">首页</span> · 再开 <b id="hl-promo-count">100</b> 箱</span>
+              </div>
+              <p class="ev-note" id="hl-promo-tip"></p>
+            </div>
+            <div class="ev-callout warn" id="hl-overflow-note" hidden></div>
+
+            <details id="hl-breakdown">
+              <summary>箱数来源与扣除明细</summary>
+              <p class="ev-note" id="hl-calculation"></p>
+              <div class="tier-list hl-breakdown-grid" id="hl-breakdown-cards">
+                <div class="tier-item quality-w"><span class="t-name">等级</span><strong id="hl-b-level">0 箱</strong></div>
+                <div class="tier-item quality-b"><span class="t-name">通行证</span><strong id="hl-b-bp">0 箱</strong></div>
+                <div class="tier-item quality-p"><span class="t-name">购买</span><strong id="hl-b-bought">0 箱</strong></div>
+                <div class="tier-item quality-g"><span class="t-name">活动任务</span><strong id="hl-b-extra">0 箱</strong></div>
+              </div>
+            </details>
+          </div>
+
+          <section class="panel hl-sim-panel" aria-labelledby="sim-title">
+            <div class="block-head">
+              <div>
+                <h2 id="sim-title">普通箱实况模拟器</h2>
+                <span id="sim-subtitle">按当前奖池模拟传家宝、金色保底与制造金属</span>
+              </div>
+            </div>
+            <div class="seg-group seg-2" role="group" aria-label="选择起点并重新模拟" id="sim-start">
+              <button type="button" class="seg-btn" id="sim-reset" aria-pressed="true">从 0 箱开始</button>
+              <button type="button" class="seg-btn" id="sim-sync-pity" aria-pressed="false">从当前进度开始</button>
+            </div>
+            <p class="ev-note" id="sim-origin" aria-live="polite"></p>
+
+            <div class="sim-controls">
+              <button type="button" class="btn-link sim-btn" id="sim-open-1">开 1 箱</button>
+              <button type="button" class="btn-link sim-btn" id="sim-open-10">十连开</button>
+              <button type="button" class="quick-btn sim-btn-alt" id="sim-open-50">批量 50 箱</button>
+            </div>
+
+            <p id="sim-summary" role="status" hidden></p>
+            <div class="sim-stage" id="sim-stage" aria-label="本次模拟掉落明细">
+              <p class="sim-placeholder">点击「开 1 箱」体验单包三卡翻牌，或点「十连开 / 批量 50 箱」测试手气与保底落点。</p>
+            </div>
+
+            <div class="sim-stats">
+              <div><span>模拟保底</span><strong id="sim-pity">0 / 500</strong></div>
+              <div><span>30 箱金保底</span><strong id="sim-gold-pity">0 / 30</strong></div>
+              <div><span>消耗普通箱</span><strong id="sim-opened">0 箱</strong></div>
+              <div><span>累计制造金属</span><strong class="cyan" id="sim-metals">+0</strong></div>
+              <div><span>解锁新外观</span><strong id="sim-items">0 件</strong></div>
+              <div><span>出传家宝碎片</span><strong class="heirloom-accent" id="sim-heirlooms">0 次</strong></div>
+            </div>
+
+            <p class="ev-note" id="hl-count-note">没出过碎片就填已开的普通箱总数，出过则从出红后的下一箱算起。跨轮按每 500 箱一次、期间未提前出红估算。收集活动包不计入保底，已集齐全部传家宝套装和威望皮肤时暂不适用。</p>
+            <p class="ev-note">每箱结算 3 个普通奖励，传家宝碎片额外获得。连续模拟会扣减缺件数，首页的起始件数不变。调整奖池后按新设置续开，重选起点会清空本轮模拟记录。</p>
+          </section>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <dialog class="panel" id="report-dialog" aria-labelledby="report-title" hidden>
+    <div class="panel-heading">
+      <h2 class="panel-title" id="report-title">战报预览</h2>
+      <button type="button" class="jump-link" id="report-close" autofocus>关闭</button>
+    </div>
+    <div class="seg-group" id="report-modes" role="group" aria-label="战报内容">
+      <button type="button" class="seg-btn" data-report="page" aria-pressed="true">当前页</button>
+      <button type="button" class="seg-btn" data-report="sim" aria-pressed="false" hidden>本轮模拟</button>
+      <button type="button" class="seg-btn" data-report="all" aria-pressed="false">完整战报</button>
+    </div>
+    <p class="ev-note" id="report-note" hidden></p>
+    <div id="report-body" tabindex="0"></div>
+    <p class="ev-note" id="report-status" role="status"></p>
+    <div id="report-buttons">
+      <button type="button" class="btn-link" id="report-copy">复制文字</button>
+      <button type="button" class="quick-btn" id="report-share" hidden>分享</button>
+    </div>
+  </dialog>
+
+  <footer>ApexLootLab · 玩家自制 · 仅在本地计算<br>结果仅供参考，实际掉落和价格以游戏内为准。</footer>
+</body>
+</html>
