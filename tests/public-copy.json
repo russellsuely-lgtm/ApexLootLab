@@ -1,0 +1,5 @@
+{
+  "paths": "(?:[A-Z]:[\\\\/]|/)(?:Users|home)[\\\\/]|file:/{2}|\\.heybox[\\\\/]|\\.git[\\\\/]",
+  "secrets": "-----BEGIN [A-Z ]*PRIVATE KEY-----|gh[pousr]_[a-z0-9]{30,}|github_pat_[a-z0-9_]{40,}",
+  "contacts": "[\\w.+-]+@[\\w.-]+\\.[a-z]{2,}"
+}
